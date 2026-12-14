@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plainly: programme updates that say what they don't know</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bitter:wght@500;700&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#17302f;--soft:#4b6362;--bg:#eef2f1;--panel:#fff;--line:#cfdad8;--gap:#e8a317;--gapbg:#fff6df;--accent:#1f6f6b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,sans-serif}
+header{padding:28px 24px 8px;max-width:1180px;margin:auto}
+h1{font:700 30px/1.15 Bitter,serif;margin:0 0 6px}
+header p{margin:0;color:var(--soft);max-width:70ch}
+main{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:24px;max-width:1180px;margin:auto;padding:16px 24px 48px}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+label{display:block;font-weight:600;margin:0 0 4px}
+.hint{font-size:14px;color:var(--soft);margin:0 0 8px}
+textarea{width:100%;font:13px/1.45 ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:8px;padding:10px;resize:vertical;color:var(--ink)}
+#wa{height:220px}#sheet{height:170px;margin-bottom:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+button{font:600 15px "Public Sans",sans-serif;border-radius:8px;padding:10px 16px;cursor:pointer;border:1px solid var(--accent)}
+.primary{background:var(--accent);color:#fff}.ghost{background:#fff;color:var(--accent)}
+button:disabled{opacity:.6;cursor:wait}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--gap);outline-offset:2px}
+.note{font-size:13px;color:var(--soft);margin-top:12px}
+#report{min-height:300px}
+.empty{color:var(--soft);padding:40px 8px;text-align:center}
+.banner{background:#eef2f1;border-left:4px solid var(--soft);padding:8px 12px;font-size:14px;margin-bottom:14px;border-radius:0 6px 6px 0}
+.banner.err{background:#fdecec;border-color:#b3261e}
+#report h2{font:700 24px/1.2 Bitter,serif;margin:0 0 6px}
+.headline{font-size:17px;margin:0 0 18px}
+h3{font:700 17px Bitter,serif;margin:20px 0 6px}
+ul{margin:0;padding-left:0;list-style:none}
+li{padding:6px 0;border-bottom:1px solid #e6eceb}
+.tag{display:inline-block;font-size:12px;font-weight:600;color:var(--soft);border:1px solid var(--line);border-radius:99px;padding:0 8px;margin-left:6px;white-space:nowrap}
+.gaps{background:var(--gapbg);border:2px solid var(--gap);border-radius:10px;padding:4px 16px 14px;margin:22px 0 4px}
+.gaps h3{margin-top:14px}
+.gaps li{border-color:#f1dca6}
+.q li{border:0;padding:3px 0 3px 18px;position:relative}
+.q li:before{content:"?";position:absolute;left:0;font-weight:700;color:var(--accent)}
+.foot{font-size:12px;color:var(--soft);margin-top:18px}
+@media print{body{background:#fff}header,.panel:first-child,.row,.note{display:none}main{display:block;padding:0}.panel{border:0;padding:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Plainly</h1>
+  <p>Paste your WhatsApp updates and a spreadsheet. Get a one-page programme update that also tells you what your data cannot say.</p>
+</header>
+<main>
+  <section class="panel" aria-label="Inputs">
+    <label for="wa">WhatsApp updates</label>
+    <p class="hint">Paste messages from your field team as they are.</p>
+    <textarea id="wa" placeholder="[12/10, 6:40 pm] Meera: ..."></textarea>
+    <label for="sheet" style="margin-top:12px">Spreadsheet (CSV)</label>
+    <p class="hint">In Excel or Sheets: copy the cells, or save as CSV and paste the text.</p>
+    <textarea id="sheet" placeholder="month,centre,sessions_held,..."></textarea>
+    <div class="row">
+      <button class="primary" id="go">Create update</button>
+      <button class="ghost" id="sample">Load sample data</button>
+    </div>
+    <p class="note">Sample data is for an imaginary NGO. Do not paste real names or phone numbers of children or families.</p>
+  </section>
+  <section class="panel" id="report" aria-live="polite">
+    <div class="empty">Your update will appear here.<br>Start with "Load sample data" to see how it works.</div>
+  </section>
+</main>
+
+<script>
+const SAMPLE_WA = `[01/10, 9:12 am] Meera (Kothrud): Sept wrap up. All 4 weekly clubs ran. Parents came for the open day, around 30 of them.
+[04/10, 5:30 pm] Sandeep (Hadapsar): 3 new kids joined this month, 2 from the nearby bastis. Volunteers are good but Rohan left, need 1 more.
+[11/10, 7:05 pm] Farida (Yerawada): Hall was locked by the society from 14th to 27th. We lost 2 weeks of sessions. Trying to book the community room.
+[19/10, 2:48 pm] Meera (Kothrud): Reading check done for all kids. Many moved from the Story level to Paragraph level!
+[28/10, 8:20 pm] Sandeep (Hadapsar): One mother said her son now reads the newspaper headlines aloud. Kids are reading so much better now.
+[08/11, 4:10 pm] Farida (Yerawada): Back in the hall from 3rd Nov but only 2 sessions so far, will send numbers later.
+[15/11, 6:55 pm] Meera (Kothrud): Attendance is steady. Exams coming so some Class 8 kids may drop in Dec.
+[22/11, 10:02 am] Sandeep (Hadapsar): No reading check this month, ran out of time. Will do in Dec.`;
+
+const SAMPLE_CSV = `month,centre,sessions_held,children_enrolled,avg_attendance_pct,children_assessed,children_at_grade_level
+Sep,Kothrud,16,62,78,60,24
+Sep,Hadapsar,14,55,71,52,18
+Sep,Yerawada,12,48,66,45,14
+Oct,Kothrud,18,66,81,62,29
+Oct,Hadapsar,15,58,74,55,21
+Oct,Yerawada,8,50,59,48,15
+Nov,Kothrud,17,70,83,,
+Nov,Hadapsar,16,61,76,,
+Nov,Yerawada,,,,,`;
+
+// Pre-written fallback, matches the sample data above. Only shown if the AI call fails, and labelled as such.
+const FALLBACK = {
+  title:"Reading clubs, Pune: September to November (sample)",
+  headline:"Sessions and enrolment held up across September and October, and the share of assessed children reading at grade level rose from 35.7% to 39.4%. November is incomplete, so we cannot say whether this continued.",
+  did:[
+    {text:"Sessions held across 3 centres: 42 in September, 41 in October.",source:"spreadsheet"},
+    {text:"Yerawada lost about 2 weeks in October when the hall was locked, which fits its 8 sessions that month.",source:"both"},
+    {text:"Kothrud held an open day for parents (around 30 attended).",source:"whatsapp"}],
+  reached:[
+    {text:"Enrolment rose from 165 to 174 children between September and October.",source:"spreadsheet"},
+    {text:"Hadapsar reports 3 new children in October (enrolment went from 55 to 58).",source:"both"},
+    {text:"Yerawada attendance fell from 66% to 59% in October, the month of the closure.",source:"spreadsheet"}],
+  changed:[
+    {text:"Of children assessed, 56 of 157 (35.7%) were at grade level in September and 65 of 165 (39.4%) in October.",source:"spreadsheet"},
+    {text:"A parent at Hadapsar says her son reads headlines aloud now. This is one account and not evidence of a wider change.",source:"whatsapp"}],
+  risks:[
+    {text:"Hadapsar lost a volunteer and needs one more.",source:"whatsapp"},
+    {text:"Some Class 8 children at Kothrud may drop out in December because of exams.",source:"whatsapp"}],
+  gaps:[
+    {text:"No reading assessment was done in November at any centre, so the latest learning data is October."},
+    {text:"Yerawada has no November numbers in the spreadsheet. Totals for November would be misleading, so none are given."},
+    {text:"The 39.4% vs 35.7% change is 2 data points. It does not show the clubs caused it, and no comparison group exists."},
+    {text:"The message that kids are \"reading so much better\" is an impression, not a measurement."}],
+  questions:[
+    "Can the December reading check include all 3 centres so we have 3 months in a row?",
+    "Did children missed during the Yerawada closure fall behind, and can we compare their attendance after it reopened?"]
+};
+
+const $ = id => document.getElementById(id);
+const SRC = {spreadsheet:"Spreadsheet", whatsapp:"WhatsApp", both:"Spreadsheet + WhatsApp"};
+
+function el(tag, text, cls){const e=document.createElement(tag); if(text!=null) e.textContent=text; if(cls) e.className=cls; return e}
+function list(items, withSrc){
+  const ul=el("ul");
+  (items||[]).forEach(i=>{
+    const li=el("li", typeof i==="string"?i:i.text);
+    if(withSrc && i.source){ li.appendChild(el("span",SRC[i.source]||i.source,"tag")); }
+    ul.appendChild(li);
+  });
+  return ul;
+}
+function section(root,title,items,withSrc){
+  if(!items||!items.length) return;
+  root.appendChild(el("h3",title)); root.appendChild(list(items,withSrc));
+}
+
+function render(r, banner, isErr){
+  const root=$("report"); root.replaceChildren();
+  if(banner) root.appendChild(el("div",banner,"banner"+(isErr?" err":"")));
+  root.appendChild(el("h2",r.title||"Programme update"));
+  root.appendChild(el("p",r.headline||"","headline"));
+  section(root,"What the team did",r.did,true);
+  section(root,"Who we reached",r.reached,true);
+  section(root,"What changed",r.changed,true);
+  section(root,"Risks to watch",r.risks,true);
+  if(r.gaps&&r.gaps.length){
+    const g=el("div",null,"gaps");
+    g.appendChild(el("h3","What this data can't tell you"));
+    g.appendChild(list(r.gaps,false));
+    root.appendChild(g);
+  }
+  if(r.questions&&r.questions.length){
+    root.appendChild(el("h3","Questions for the next round"));
+    const q=list(r.questions,false); q.className="q"; root.appendChild(q);
+  }
+  root.appendChild(el("p","Made from the text you pasted. Check every number against your own records before sharing. Print this page to save it as a PDF.","foot"));
+  const row=el("div",null,"row"); const p=el("button","Print or save as PDF","ghost"); p.onclick=()=>window.print(); row.appendChild(p); root.appendChild(row);
+}
+
+$("sample").onclick=()=>{$("wa").value=SAMPLE_WA;$("sheet").value=SAMPLE_CSV;};
+
+$("go").onclick=async()=>{
+  const wa=$("wa").value, sheet=$("sheet").value;
+  if(!wa.trim()&&!sheet.trim()){ $("report").replaceChildren(el("div","Paste some updates or a spreadsheet first, or tap \"Load sample data\".","empty")); return; }
+  const btn=$("go"); btn.disabled=true; btn.textContent="Reading your data...";
+  try{
+    const res=await fetch("/api/report",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({whatsapp:wa,sheet})});
+    const data=await res.json();
+    if(!res.ok) throw new Error(data.error||"Request failed");
+    render(data);
+  }catch(e){
+    const usingSample = wa.trim()===SAMPLE_WA.trim();
+    if(usingSample) render(FALLBACK,"The AI service did not respond. This is a pre-written sample update, not generated just now.",true);
+    else $("report").replaceChildren(el("div","Could not create the update: "+e.message+". Please try again in a minute.","banner err"));
+  }finally{ btn.disabled=false; btn.textContent="Create update"; }
+};
+</script>
+</body>
+</html>
